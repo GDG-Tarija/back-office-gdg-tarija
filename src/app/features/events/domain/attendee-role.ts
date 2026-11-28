@@ -49,7 +49,7 @@ export const ATTENDEE_ROLE_OPTIONS: readonly RoleOption[] = [
     label: 'Comunidad aliada',
     pluralLabel: 'Comunidades aliadas',
     severity: 'info',
-    description: 'Viene de una comunidad aliada. Participa del sorteo.',
+    description: 'Viene de una comunidad aliada. No participa del sorteo.',
   },
   {
     value: 'STAFF',
