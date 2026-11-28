@@ -6,9 +6,9 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(11);
+select plan(10);
 
--- a1 superadmin · m1 mentora · p1 comunidad aliada · x1 asistente que ya ganó
+-- a1 superadmin · d1 mentora · d2 comunidad aliada
 insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data)
 select '00000000-0000-0000-0000-000000000000', id::uuid, 'authenticated', 'authenticated', email,
        jsonb_build_object('given_name', given)
@@ -101,26 +101,21 @@ select is(
 reset role;
 
 -- ---------------------------------------------------------------------------
--- Sorteo: participa Comunidad aliada, no Mentor
+-- Sorteo: solo Asistentes. Ni Comunidad aliada ni Mentor (20261128: antes la aliada sí entraba)
 -- ---------------------------------------------------------------------------
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "70e10000-0000-4000-8000-0000000000a1", "role": "authenticated", "email": "super@roles-test.test"}';
 select is(
-  public.draw_raffle('70e10000-0000-4000-8000-0000000000e1', 'Polera') ->> 'registration_id',
-  '70e10000-0000-4000-8000-0000000001d2',
-  'Comunidad aliada entra al sorteo'
-);
-select is(
-  public.draw_raffle('70e10000-0000-4000-8000-0000000000e1', 'Taza') ->> 'status',
+  public.draw_raffle('70e10000-0000-4000-8000-0000000000e1', 'Polera') ->> 'status',
   'empty',
-  'Mentor no entra al sorteo: con la aliada ya ganadora no queda nadie'
+  'Comunidad aliada y Mentor no entran al sorteo, aunque tengan check-in: es solo para asistentes'
 );
 reset role;
 
 select is(
   (select count(*)::int from public.raffle_winners where event_id = '70e10000-0000-4000-8000-0000000000e1'),
-  1,
-  'solo hubo una ganadora'
+  0,
+  'no hubo ganadora'
 );
 select throws_ok(
   $$ update public.registrations set event_role = 'MODERADOR'
