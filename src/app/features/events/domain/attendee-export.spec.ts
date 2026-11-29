@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildAttendeeExport, formatExportDate, toCsv } from './attendee-export';
+import {
+  BEVY_EXPORT_HEADERS,
+  bevyTicketVenue,
+  buildAttendeeExport,
+  buildBevyAttendeeExport,
+  formatExportDate,
+  toCsv,
+} from './attendee-export';
 import { Attendee } from './event.model';
 import { FormField } from './form-field.model';
 
@@ -84,5 +91,70 @@ describe('attendee-export', () => {
   it('devuelve cadena vacía para fechas inválidas', () => {
     expect(formatExportDate(null)).toBe('');
     expect(formatExportDate(new Date('x'))).toBe('');
+  });
+
+  it('genera las columnas exactas de la plantilla de Bevy y mapea las respuestas conocidas', () => {
+    const bevyAttendee: Attendee = {
+      ...attendee,
+      checkedIn: true,
+      customResponses: {
+        ocupacion: 'Desarrolladora',
+        university_or_company: 'UAJMS',
+        discovery_source: 'redes del GDG',
+        experience_level: 'senior',
+      },
+    };
+    const table = buildBevyAttendeeExport([bevyAttendee], 'PHYSICAL');
+    expect(table.headers).toEqual([
+      'first_name',
+      'last_name',
+      'email',
+      'checked_in',
+      'job_title',
+      'company',
+      'ticket_title',
+      'ticket_venue',
+      'survey:how_did_you_learn_about_this_event_1',
+      'survey:level_of_developer_experience_1',
+      'survey:how_familiar_are_you_with_google_developer_tools',
+      'survey:what_company_or_organization_are_you_a_part_of_if_any',
+    ]);
+    expect(table.headers).toEqual(BEVY_EXPORT_HEADERS);
+    expect(table.rows[0]).toEqual([
+      'Ana',
+      'Pérez',
+      'ana@ejemplo.test',
+      'TRUE',
+      'Desarrolladora',
+      'UAJMS',
+      'General Admission',
+      'In-person',
+      'redes del GDG',
+      'senior',
+      '',
+      'UAJMS',
+    ]);
+  });
+
+  it('en formato Bevy usa Virtual para eventos virtuales y FALSE cuando no tiene check-in', () => {
+    const table = buildBevyAttendeeExport([{ ...attendee, customResponses: null }], 'VIRTUAL');
+    expect(table.rows[0]).toEqual([
+      'Ana',
+      'Pérez',
+      'ana@ejemplo.test',
+      'FALSE',
+      '',
+      '',
+      'General Admission',
+      'Virtual',
+      '',
+      '',
+      '',
+      '',
+    ]);
+    expect(bevyTicketVenue('VIRTUAL')).toBe('Virtual');
+    expect(bevyTicketVenue('PHYSICAL')).toBe('In-person');
+    expect(bevyTicketVenue('HYBRID')).toBe('In-person');
+    expect(bevyTicketVenue(null)).toBe('In-person');
   });
 });
