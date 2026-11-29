@@ -174,6 +174,123 @@ function pickResponse(
   return '';
 }
 
+/**
+ * Opciones válidas de `survey:how_did_you_learn_about_this_event_1` en Bevy (campo obligatorio).
+ */
+export function mapBevyDiscoverySource(raw: string): string {
+  const value = raw.trim().toLowerCase();
+  if (!value) return 'Social media';
+  if (value.includes('meetup')) return 'Meetup.com';
+  if (
+    value.includes('amigo') ||
+    value.includes('colega') ||
+    value.includes('invit') ||
+    value.includes('friend') ||
+    value.includes('peer') ||
+    value.includes('recomend')
+  ) {
+    return 'Recommended by a friend or peer';
+  }
+  if (value.includes('comunidad') || value.includes('notific') || value.includes('community')) {
+    return 'Notified by this community';
+  }
+  if (
+    value.includes('red') ||
+    value.includes('social') ||
+    value.includes('anuncio') ||
+    value.includes('facebook') ||
+    value.includes('instagram') ||
+    value.includes('whatsapp')
+  ) {
+    return 'Social media';
+  }
+  if (
+    value.includes('universidad') ||
+    value.includes('centro de estudiantes') ||
+    value.includes('sociedad') ||
+    value.includes('otro') ||
+    value.includes('other')
+  ) {
+    return 'Other';
+  }
+  return 'Social media';
+}
+
+/**
+ * Opciones válidas de `survey:level_of_developer_experience_1` en Bevy.
+ * Traduce los niveles del formulario local a las opciones cerradas que acepta Bevy.
+ */
+export function mapBevyExperienceLevel(raw: string): string {
+  const value = raw.trim().toLowerCase();
+  if (!value) return '';
+  if (value.includes('not a developer') || value.includes('no soy desarrollador')) {
+    return 'Not a developer';
+  }
+  if (
+    value.includes('up to 1 year') ||
+    value.includes('hasta 1') ||
+    value.includes('principiante') ||
+    value.includes('estudiante') ||
+    value.includes('recien aprendiendo') ||
+    value.includes('recién aprendiendo')
+  ) {
+    return 'Up to 1 year';
+  }
+  if (value.includes('1-2') || value.includes('junior')) {
+    return '1-2 years';
+  }
+  if (value.includes('3-5') || value.includes('mid') || value.includes('intermedio')) {
+    return '3-5 years';
+  }
+  if (value.includes('6-10') || value.includes('senior') || value.includes('avanzado')) {
+    return '6-10 years';
+  }
+  if (value.includes('10+') || value.includes('experto')) {
+    return '10+ years';
+  }
+  return '';
+}
+
+/**
+ * Opciones válidas de `survey:how_familiar_are_you_with_google_developer_tools` en Bevy (campo obligatorio).
+ * Si el formulario no tiene esa pregunta, infiere una opción válida a partir del nivel de experiencia.
+ */
+export function mapBevyGoogleToolsFamiliarity(rawFamiliarity: string, rawExperience = ''): string {
+  const value = rawFamiliarity.trim().toLowerCase();
+  if (value.startsWith('1') || value.includes('novice') || value.includes('novato')) {
+    return '1 - Novice';
+  }
+  if (value.startsWith('2') || value.includes('fundamental') || value.includes('básico')) {
+    return '2 - Fundamental';
+  }
+  if (value.startsWith('3') || value.includes('intermediate') || value.includes('intermedio')) {
+    return '3 - Intermediate';
+  }
+  if (value.startsWith('4') || value.includes('advanced') || value.includes('avanzado')) {
+    return '4 - Advanced';
+  }
+  if (value.startsWith('5') || value.includes('expert') || value.includes('experto')) {
+    return '5 - Expert';
+  }
+
+  const mappedExp = mapBevyExperienceLevel(rawExperience);
+  switch (mappedExp) {
+    case 'Not a developer':
+    case 'Up to 1 year':
+      return '1 - Novice';
+    case '1-2 years':
+      return '2 - Fundamental';
+    case '3-5 years':
+      return '3 - Intermediate';
+    case '6-10 years':
+      return '4 - Advanced';
+    case '10+ years':
+      return '5 - Expert';
+    default:
+      return '2 - Fundamental';
+  }
+}
+
 /** Traduce la modalidad del evento al valor esperado por `ticket_venue` en Bevy. */
 export function bevyTicketVenue(locationType?: string | null): 'Virtual' | 'In-person' {
   return locationType?.trim().toUpperCase() === 'VIRTUAL' ? 'Virtual' : 'In-person';
@@ -187,20 +304,26 @@ export function buildBevyAttendeeExport(
   locationType?: string | null,
 ): ExportTable {
   const venue = bevyTicketVenue(locationType);
-  const rows = attendees.map((a) => [
-    a.firstName,
-    a.lastName,
-    a.email,
-    a.checkedIn ? 'TRUE' : 'FALSE',
-    pickResponse(a.customResponses, JOB_TITLE_KEYS),
-    pickResponse(a.customResponses, COMPANY_KEYS),
-    BEVY_DEFAULT_TICKET_TITLE,
-    venue,
-    pickResponse(a.customResponses, SURVEY_DISCOVERY_KEYS),
-    pickResponse(a.customResponses, SURVEY_EXPERIENCE_KEYS),
-    pickResponse(a.customResponses, SURVEY_GOOGLE_TOOLS_KEYS),
-    pickResponse(a.customResponses, SURVEY_COMPANY_KEYS),
-  ]);
+  const rows = attendees.map((a) => {
+    const rawExperience = pickResponse(a.customResponses, SURVEY_EXPERIENCE_KEYS);
+    const rawDiscovery = pickResponse(a.customResponses, SURVEY_DISCOVERY_KEYS);
+    const rawFamiliarity = pickResponse(a.customResponses, SURVEY_GOOGLE_TOOLS_KEYS);
+
+    return [
+      a.firstName,
+      a.lastName,
+      a.email,
+      a.checkedIn ? 'TRUE' : 'FALSE',
+      pickResponse(a.customResponses, JOB_TITLE_KEYS),
+      pickResponse(a.customResponses, COMPANY_KEYS),
+      BEVY_DEFAULT_TICKET_TITLE,
+      venue,
+      mapBevyDiscoverySource(rawDiscovery),
+      mapBevyExperienceLevel(rawExperience),
+      mapBevyGoogleToolsFamiliarity(rawFamiliarity, rawExperience),
+      pickResponse(a.customResponses, SURVEY_COMPANY_KEYS),
+    ];
+  });
 
   return { headers: [...BEVY_EXPORT_HEADERS], rows };
 }
