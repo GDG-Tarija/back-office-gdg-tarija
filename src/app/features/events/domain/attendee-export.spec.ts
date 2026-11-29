@@ -6,6 +6,9 @@ import {
   buildAttendeeExport,
   buildBevyAttendeeExport,
   formatExportDate,
+  mapBevyDiscoverySource,
+  mapBevyExperienceLevel,
+  mapBevyGoogleToolsFamiliarity,
   toCsv,
 } from './attendee-export';
 import { Attendee } from './event.model';
@@ -93,7 +96,7 @@ describe('attendee-export', () => {
     expect(formatExportDate(new Date('x'))).toBe('');
   });
 
-  it('genera las columnas exactas de la plantilla de Bevy y mapea las respuestas conocidas', () => {
+  it('genera las columnas exactas de la plantilla de Bevy y mapea las respuestas a las opciones válidas de Bevy', () => {
     const bevyAttendee: Attendee = {
       ...attendee,
       checkedIn: true,
@@ -129,14 +132,14 @@ describe('attendee-export', () => {
       'UAJMS',
       'General Admission',
       'In-person',
-      'redes del GDG',
-      'senior',
-      '',
+      'Social media',
+      '6-10 years',
+      '4 - Advanced',
       'UAJMS',
     ]);
   });
 
-  it('en formato Bevy usa Virtual para eventos virtuales y FALSE cuando no tiene check-in', () => {
+  it('en formato Bevy completa valores por defecto válidos en los campos obligatorios cuando no se preguntaron', () => {
     const table = buildBevyAttendeeExport([{ ...attendee, customResponses: null }], 'VIRTUAL');
     expect(table.rows[0]).toEqual([
       'Ana',
@@ -147,14 +150,33 @@ describe('attendee-export', () => {
       '',
       'General Admission',
       'Virtual',
+      'Social media',
       '',
-      '',
-      '',
+      '2 - Fundamental',
       '',
     ]);
     expect(bevyTicketVenue('VIRTUAL')).toBe('Virtual');
     expect(bevyTicketVenue('PHYSICAL')).toBe('In-person');
     expect(bevyTicketVenue('HYBRID')).toBe('In-person');
     expect(bevyTicketVenue(null)).toBe('In-person');
+  });
+
+  it('traduce los niveles de experiencia y canales locales al catálogo cerrado de Bevy', () => {
+    expect(mapBevyExperienceLevel('Principiante / Estudiante')).toBe('Up to 1 year');
+    expect(mapBevyExperienceLevel('recien aprendiendo')).toBe('Up to 1 year');
+    expect(mapBevyExperienceLevel('Junior')).toBe('1-2 years');
+    expect(mapBevyExperienceLevel('Mid-Level')).toBe('3-5 years');
+    expect(mapBevyExperienceLevel('intermedio')).toBe('3-5 years');
+    expect(mapBevyExperienceLevel('Senior')).toBe('6-10 years');
+
+    expect(mapBevyDiscoverySource('un amigo me invito')).toBe('Recommended by a friend or peer');
+    expect(mapBevyDiscoverySource('Comunidad GDG')).toBe('Notified by this community');
+    expect(mapBevyDiscoverySource('centro de estudiantes/sociedad cientifica')).toBe('Other');
+    expect(mapBevyDiscoverySource('')).toBe('Social media');
+
+    expect(mapBevyGoogleToolsFamiliarity('', 'Principiante / Estudiante')).toBe('1 - Novice');
+    expect(mapBevyGoogleToolsFamiliarity('', 'Junior')).toBe('2 - Fundamental');
+    expect(mapBevyGoogleToolsFamiliarity('', 'Mid-Level')).toBe('3 - Intermediate');
+    expect(mapBevyGoogleToolsFamiliarity('5 - Experto', 'Junior')).toBe('5 - Expert');
   });
 });
