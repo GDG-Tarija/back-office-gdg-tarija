@@ -47,7 +47,11 @@ import {
   attendeeRoleLabel,
   attendeeRoleSeverity,
 } from '../../../domain/attendee-role';
-import { buildAttendeeExport, toCsv } from '../../../domain/attendee-export';
+import {
+  buildAttendeeExport,
+  buildBevyAttendeeExport,
+  toCsv,
+} from '../../../domain/attendee-export';
 import { formatCustomResponseLabel } from '../../../domain/attendee-search';
 import { ScanMode, ScanResult } from '../../../../checkin/domain/checkin.model';
 import { CheckinRepository } from '../../../../checkin/domain/checkin.repository';
@@ -534,6 +538,12 @@ export class AttendeesPage implements OnInit {
         command: () => this.exportToCSV(),
       },
       {
+        label: `CSV para Bevy${suffix}`,
+        icon: 'upload_file',
+        disabled: count === 0,
+        command: () => this.exportToBevyCSV(),
+      },
+      {
         label: `Excel${suffix}`,
         icon: 'table_view',
         disabled: count === 0,
@@ -546,8 +556,20 @@ export class AttendeesPage implements OnInit {
     this.exportMenu()?.toggle(event);
   }
 
-  private exportName(extension: string): string {
-    return `asistentes_${this.event()?.slug || 'asistentes'}.${extension}`;
+  private exportName(extension: string, prefix = 'asistentes'): string {
+    return `${prefix}_${this.event()?.slug || 'asistentes'}.${extension}`;
+  }
+
+  private downloadBlob(blob: Blob, filename: string): void {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', filename);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   }
 
   exportToCSV(): void {
@@ -558,19 +580,27 @@ export class AttendeesPage implements OnInit {
       const blob = new Blob([new Uint8Array([0xef, 0xbb, 0xbf]), toCsv(table)], {
         type: 'text/csv;charset=utf-8;',
       });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.setAttribute('href', url);
-      link.setAttribute('download', this.exportName('csv'));
-      link.style.visibility = 'hidden';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      this.downloadBlob(blob, this.exportName('csv'));
       this.feedback.success(`CSV descargado: ${list.length} inscritas.`);
     } catch (err) {
       console.error('Error al exportar a CSV:', err);
       this.feedback.error('No se pudo generar el CSV. Inténtalo de nuevo.');
+    }
+  }
+
+  exportToBevyCSV(): void {
+    const list = this.filteredAttendees();
+    if (list.length === 0) return;
+    try {
+      const table = buildBevyAttendeeExport(list, this.event()?.locationType);
+      const blob = new Blob([toCsv(table)], {
+        type: 'text/csv;charset=utf-8;',
+      });
+      this.downloadBlob(blob, this.exportName('csv', 'asistentes_bevy'));
+      this.feedback.success(`CSV para Bevy descargado: ${list.length} inscritas.`);
+    } catch (err) {
+      console.error('Error al exportar CSV para Bevy:', err);
+      this.feedback.error('No se pudo generar el CSV para Bevy. Inténtalo de nuevo.');
     }
   }
 
