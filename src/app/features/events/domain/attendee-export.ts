@@ -91,6 +91,120 @@ export function buildAttendeeExport(
   return { headers, rows };
 }
 
+/**
+ * Columnas exactas exigidas por la plantilla `attendee_import_template` de Bevy.
+ * Deben mantenerse en este orden y sin prefijo BOM para que el importador reconozca `first_name`.
+ */
+export const BEVY_EXPORT_HEADERS: readonly string[] = [
+  'first_name',
+  'last_name',
+  'email',
+  'checked_in',
+  'job_title',
+  'company',
+  'ticket_title',
+  'ticket_venue',
+  'survey:how_did_you_learn_about_this_event_1',
+  'survey:level_of_developer_experience_1',
+  'survey:how_familiar_are_you_with_google_developer_tools',
+  'survey:what_company_or_organization_are_you_a_part_of_if_any',
+];
+
+const BEVY_DEFAULT_TICKET_TITLE = 'General Admission';
+
+const JOB_TITLE_KEYS: readonly string[] = [
+  'job_title',
+  'ocupacion',
+  'occupation',
+  'cargo',
+  'puesto',
+  'profesion',
+];
+
+const COMPANY_KEYS: readonly string[] = [
+  'company',
+  'university_or_company',
+  'institucion',
+  'empresa',
+  'universidad',
+  'universidad_o_empresa',
+  'organization',
+  'organizacion',
+];
+
+const SURVEY_DISCOVERY_KEYS: readonly string[] = [
+  'survey:how_did_you_learn_about_this_event_1',
+  'how_did_you_learn_about_this_event_1',
+  'discovery_source',
+  'como_te_enteraste',
+  'medio_enteraste',
+];
+
+const SURVEY_EXPERIENCE_KEYS: readonly string[] = [
+  'survey:level_of_developer_experience_1',
+  'level_of_developer_experience_1',
+  'experience_level',
+  'nivel_experiencia',
+  'nivel_de_experiencia',
+];
+
+const SURVEY_GOOGLE_TOOLS_KEYS: readonly string[] = [
+  'survey:how_familiar_are_you_with_google_developer_tools',
+  'how_familiar_are_you_with_google_developer_tools',
+  'google_tools_familiarity',
+  'familiaridad_herramientas_google',
+  'herramientas_google',
+];
+
+const SURVEY_COMPANY_KEYS: readonly string[] = [
+  'survey:what_company_or_organization_are_you_a_part_of_if_any',
+  'what_company_or_organization_are_you_a_part_of_if_any',
+  ...COMPANY_KEYS,
+];
+
+function pickResponse(
+  responses: Record<string, unknown> | null | undefined,
+  keys: readonly string[],
+): string {
+  if (!responses) return '';
+  for (const key of keys) {
+    const formatted = formatResponse(responses[key]).trim();
+    if (formatted !== '') return formatted;
+  }
+  return '';
+}
+
+/** Traduce la modalidad del evento al valor esperado por `ticket_venue` en Bevy. */
+export function bevyTicketVenue(locationType?: string | null): 'Virtual' | 'In-person' {
+  return locationType?.trim().toUpperCase() === 'VIRTUAL' ? 'Virtual' : 'In-person';
+}
+
+/**
+ * Tabla de exportación con el formato de la plantilla de importación de asistentes de Bevy.
+ */
+export function buildBevyAttendeeExport(
+  attendees: readonly Attendee[],
+  locationType?: string | null,
+): ExportTable {
+  const venue = bevyTicketVenue(locationType);
+  const rows = attendees.map((a) => [
+    a.firstName,
+    a.lastName,
+    a.email,
+    a.checkedIn ? 'TRUE' : 'FALSE',
+    pickResponse(a.customResponses, JOB_TITLE_KEYS),
+    pickResponse(a.customResponses, COMPANY_KEYS),
+    BEVY_DEFAULT_TICKET_TITLE,
+    venue,
+    pickResponse(a.customResponses, SURVEY_DISCOVERY_KEYS),
+    pickResponse(a.customResponses, SURVEY_EXPERIENCE_KEYS),
+    pickResponse(a.customResponses, SURVEY_GOOGLE_TOOLS_KEYS),
+    pickResponse(a.customResponses, SURVEY_COMPANY_KEYS),
+  ]);
+
+  return { headers: [...BEVY_EXPORT_HEADERS], rows };
+}
+
 const FORMULA_START = /^[=+\-@\t\r]/;
 /** Número completo (teléfono con +, monto con signo): Excel lo lee como dato, no como fórmula. */
 const PURE_NUMBER = /^[+-]?\d+([.,]\d+)?$/;

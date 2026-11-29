@@ -359,4 +359,16 @@ describe('AttendeesPage: revisión de comprobantes', () => {
     cmp.setFilter('status', 'PENDING');
     expect(cmp.first()).toBe(0);
   });
+
+  it('incluye la opción CSV para Bevy en el menú de exportación con el conteo filtrado', () => {
+    const cmp = create([pending, { ...pending, id: 'r2', status: 'CONFIRMED' }]);
+    expect(cmp.exportItems().map((item) => item.label)).toEqual(['CSV', 'CSV para Bevy', 'Excel']);
+
+    cmp.setFilter('status', 'CONFIRMED');
+    expect(cmp.exportItems().map((item) => item.label)).toEqual([
+      'CSV (1)',
+      'CSV para Bevy (1)',
+      'Excel (1)',
+    ]);
+  });
 });
